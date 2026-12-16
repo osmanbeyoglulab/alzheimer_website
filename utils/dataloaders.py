@@ -19,8 +19,8 @@ gse2auth = {
 }
 
 IMG_REPO = 'https://raw.githubusercontent.com/osmanbeyoglulab/covid19_webapp/main/data/'
-IMG_REPO2 = 'https://raw.githubusercontent.com/matthewlu2/spartan_webapp_data/main'
-IMG_REPO3 = 'https://raw.githubusercontent.com/matthewlu2/covid_data/main'
+IMG_REPO2 = 'https://raw.githubusercontent.com/osmanbeyoglulab/covid_website_data_figures/main'
+IMG_REPO3 = 'https://raw.githubusercontent.com/osmanbeyoglulab/covid_website_data_figures/main'
 
 class Dataset:
 
