@@ -1,13 +1,10 @@
 from navigation.contact import contact_page
 from navigation.datasets import dataset_page
-from navigation.doc import doc_page
 from navigation.home import home_page
 from navigation.download import download_page
-from navigation.multi_dataset_search import multi_dataset_page
-from navigation.protein import protein_page
 from navigation.stats import stats_page
 from navigation.tf import tf_page
-from navigation.viral_entry import viral_entry_page
+from navigation.spatial import spatial_page
 from utils.components import footer_style, footer
 from utils.dataloaders import make_datacore
 from PIL import Image
@@ -16,8 +13,7 @@ import streamlit as st
 import hydralit_components as hc
 
 st.set_page_config(
-        page_title='COVID-19db of Immune Cell States',
-        page_icon="./assets/logos/spartan.png",
+        page_title='Alzheimer website',
         initial_sidebar_state="expanded",
         layout= 'wide'
 )
@@ -70,10 +66,7 @@ Image.MAX_IMAGE_PIXELS = None
 HOME = "Home"
 DATASET = "Datasets"
 TF = "Transcription factors"
-PROTEINS = "Surface proteins"
-VIRAL_ENTRY = "Viral-entry related factors"
-MULTI = "Multi datasets"
-DOC = "Docs"
+SPATIAL = "Spatial transcriptome"
 CONTACT = "Contact"
 STATS = "Usage"
 DOWNLOAD = "Download"
@@ -87,10 +80,8 @@ st.markdown(footer_style, unsafe_allow_html=True) ## Footer
 tabs = [
     HOME,
     DATASET,
-    PROTEINS,
     TF,
-    VIRAL_ENTRY,
-    DOC, 
+    SPATIAL,
     STATS,
     CONTACT,
     DOWNLOAD
@@ -99,11 +90,8 @@ tabs = [
 option_data = [
    {'icon': "🏠", 'label':HOME},
    {'icon':"💾",'label':DATASET},
-   {'icon': "🔎", 'label':PROTEINS},
    {'icon': "🔎", 'label':TF},
-   {'icon': "🌡", 'label':VIRAL_ENTRY},
-   {'icon': "🎛", 'label':"Multi datasets"},
-   {'icon': "📑", 'label':DOC},
+   {'icon': "🗺", 'label':SPATIAL},
    {'icon': "📞", 'label':CONTACT},
    {'icon': "📈", 'label':STATS},
    {'icon': "📥", 'label':DOWNLOAD},
@@ -133,17 +121,8 @@ elif chosen_tab == DATASET:
 elif chosen_tab == TF:
     tf_page(datacore)
     
-elif chosen_tab == PROTEINS:
-    protein_page(datacore)
-        
-elif chosen_tab == VIRAL_ENTRY:
-    viral_entry_page(datacore)
-        
-elif chosen_tab == MULTI:
-    multi_dataset_page(datacore)
-          
-elif chosen_tab == DOC:
-    doc_page()
+elif chosen_tab == SPATIAL:
+    spatial_page(datacore)
     
 elif chosen_tab == STATS:
     stats_page()

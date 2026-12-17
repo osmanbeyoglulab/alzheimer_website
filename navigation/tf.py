@@ -1,10 +1,12 @@
 import streamlit as st
+from pathlib import Path
+import base64
 from navigation.tf_pages.activities import display_tf_activities
 from navigation.tf_pages.litcovid import display_litcovid_data
 from navigation.tf_pages.mrna import display_tf_target_data
 from navigation.tf_pages.tf_protein_corr import display_tf_protein_corr_data
 from texts.descriptions import Desc
-from utils.api import litcov_search, load_drug_info
+from utils.api import litcov_search
 
 from utils.components import display_ppi_data
 import hydralit_components as hc
@@ -18,7 +20,6 @@ import requests
 
 tf_bar = {'txc_inactive': 'black','menu_background':'white','txc_active':'white','option_active':'blueviolet'}
 
-drugs = load_drug_info()
 
 
 
@@ -45,36 +46,85 @@ def img_path2buffer(img_path: str):
     
 
     
+BRAIN_REGIONS = {
+    'EC': 'Entorhinal cortex',
+    'HC': 'Hippocampus',
+    'TH': 'Anterior thalamus',
+    'AG': 'Angular gyrus',
+    'MTC': 'Midtemporal cortex',
+    'PFC': 'Prefrontal cortex',
+}
+
+CELL_TYPES = {
+    'Exc': 'Excitatory neurons',
+    'Inh': 'Inhibitory neurons',
+    'Oli': 'Oligodendrocytes',
+    'OPC': 'Oligodendrocyte precursor cells',
+    'Ast': 'Astrocytes',
+    'Mic': 'Microglia/immune cells',
+}
+
+
+VIOLIN_DIR = Path(__file__).resolve().parent.parent / 'data' / 'tf_violin'
+
+
+def available_plots():
+    """(region, cell_type, tf) for every violin plot named REGION_CELLTYPE_TF.png."""
+    plots = set()
+    for p in VIOLIN_DIR.glob('*_*_*.png'):
+        region, cell_type, tf = p.stem.split('_', 2)
+        plots.add((region, cell_type, tf))
+    return plots
+
+
+def display_violin_plot(region, cell_type, tf):
+    img = VIOLIN_DIR / f'{region}_{cell_type}_{tf}.png'
+    if img.exists():
+        # Send the full-resolution PNG and scale it in the browser; st.image(width=...)
+        # downsamples on the server, which looks blurry on high-DPI (Retina) screens.
+        b64 = base64.b64encode(img.read_bytes()).decode()
+        st.markdown(
+            f'<img src="data:image/png;base64,{b64}" style="width:450px; max-width:100%; height:auto;" '
+            f'alt="{tf} activity in {region} {cell_type}">',
+            unsafe_allow_html=True)
+    else:
+        st.warning(f'No violin plot available for {tf} in {BRAIN_REGIONS[region]} ({region}) / {CELL_TYPES.get(cell_type, cell_type)} ({cell_type}).')
+
+
+
 def tf_page(datacore):
     st.markdown(f'### Analysis by transcription factor')
     
     st.info(Desc.tf)
-    _, _, edge = st.columns(3)
-    checkbox = edge.checkbox('Show high correlations only')
     aa, ba, ca = st.columns(3)
-    st.session_state['datasets'] = ["GSE155673"]
     
-    datasets = datacore.name2ds.keys()
-    tf_ds = aa.selectbox(f'Dataset ({len(datasets)})', datasets, 1)
-    cell_types = datacore.name2ds[tf_ds].celltypes
-    cell_type = ba.selectbox(f'Cell Type ({len(cell_types)})', cell_types, 0)
+    region = aa.selectbox(
+        f'Brain region ({len(BRAIN_REGIONS)})', list(BRAIN_REGIONS),
+        format_func=lambda k: f'{BRAIN_REGIONS[k]} ({k})')
+    plots = available_plots()
 
-    if not checkbox:
-        tfs = datacore.name2ds[tf_ds].total_transcription_factors            
-    else:
-        tfs = list(datacore.name2ds[tf_ds].transcription_factors(cell_type))
+    region_cell_types = {ct for r, ct, _ in plots if r == region}
+    cell_types = [ct for ct in CELL_TYPES if ct in region_cell_types] + sorted(region_cell_types - set(CELL_TYPES))
+    cell_type = ba.selectbox(
+        f'Cell Type ({len(cell_types)})', cell_types,
+        format_func=lambda k: f'{CELL_TYPES[k]} ({k})' if k in CELL_TYPES else k)
+
+    tfs = sorted({tf for r, ct, tf in plots if r == region and ct == cell_type})
     
     selected_tf = ca.selectbox(
         f'Transcription factor of interest ({len(tfs)})', tfs)   
     
+    if not cell_types:
+        st.warning(f'No data available yet for {BRAIN_REGIONS[region]} ({region}).')
+        return
+
     litcovdf = litcov_search(selected_tf)
-    targets = drugs[drugs.Target.apply(lambda x: selected_tf in x)]
+
+    placeholder_tabs = ['TF-ligand', 'TF-receptor', 'TF-TF', 'TF-target gene']
 
     subtabs = [
         'TF activities', 
-        'TF-Target gene', 
-        'TF-protein correlation', 
-        f'Drugs',
+        *placeholder_tabs,
         f'Literature references ({len(litcovdf)})', 
         'PPI', 
         'Download'
@@ -84,7 +134,7 @@ def tf_page(datacore):
         {'icon': icon, 'label':label}
             for label, icon in zip(
                             subtabs, 
-                            ['📈', '🎯', '🔗', '💊', '📚','🔄', '📩']
+                            ['📈', '🧪', '📡', '🔗', '🎯', '📚','🔄', '📩']
                         )
     ]
     
@@ -100,35 +150,12 @@ def tf_page(datacore):
     
     
     if chosen_subtab == 'TF activities':  
-        # umap = get_umap(datacore.name2ds[tf_ds].name)  
-        display_tf_activities(selected_tf, datacore.name2ds[tf_ds], cell_type) 
-        st.caption('Note: Density plots were generated using the mean of the TF activity scores across cells.')
+        display_violin_plot(region, cell_type, selected_tf)
         
         
                 
-    elif chosen_subtab == 'TF-Target gene':
-        display_tf_target_data(selected_tf, cell_type, ds=datacore.name2ds[tf_ds])
-    
-    elif chosen_subtab == 'TF-protein correlation':
-        display_tf_protein_corr_data(selected_tf, cell_type, datacore.name2ds[tf_ds])
-            
-    elif 'Drugs' in chosen_subtab:    
-        
-        # for ds in datacore.datasets:
-        #     for ct in ds.celltypes:
-        #         for x in ds.transcription_factors(ct):
-        #             pval, _ = ds.get_tf_pvals(ct, x)
-        #             if pval < 0.05:
-        #                 t = drugs[drugs.Target.apply(lambda z: x in z)]
-        #                 if len(t) > 0 and len(litcovdf) > 2:
-        #                     st.write(f'{x} | {pval} | {ds.name} | {ct}')
-                        
-                        
-            
-        if len(targets) > 0:
-            st.table(targets.drop(['master regulators', 'nTarget', 'ChEMBL'], axis=1))
-        else:
-            st.warning(f'No drugs found for {selected_tf}.')
+    elif chosen_subtab in placeholder_tabs:
+        st.info(f'{chosen_subtab} figures for {selected_tf} in {BRAIN_REGIONS[region]} ({region}) / {CELL_TYPES.get(cell_type, cell_type)} ({cell_type}) coming soon.')
         
     elif 'Literature references' in chosen_subtab:
         display_litcovid_data(litcovdf, selected_tf)
@@ -140,56 +167,8 @@ def tf_page(datacore):
         info = st.empty()
         info.info('⌛ Generating files')
         
-        pbar = st.progress(10)
-        
-        tf_activities = display_tf_activities(
-            selected_tf, datacore.name2ds[tf_ds], cell_type, disabled=True) 
-        pbar.progress(25)
-        
-        tf_target_img, tf_target_df = display_tf_target_data(
-            selected_tf, cell_type, ds=datacore.name2ds[tf_ds], disabled = True)
-        pbar.progress(30)
-        
-        csv_path, img_path = display_tf_protein_corr_data(
-            selected_tf, cell_type, datacore.name2ds[tf_ds], disabled = True)
-        pbar.progress(40)
-        
         html_ppi, wiki_csv =  display_ppi_data(selected_tf, disabled = True)
         
-        if tf_activities is not None:
-            buf = BytesIO()
-            tf_activities.save(buf, format='PNG')
-            png = buf.getvalue()
-            
-            pbar.progress(45)
-            
-            download_button(
-                    desc = 'TF activities density plots\n',
-                    label = 'Download as PNG', 
-                    data = png, 
-                    fname = f'{selected_tf}_tf_activities.png',
-                    format="application/octet-stream"
-            )
-        
-        download_button(
-                desc = 'TF-Target gene heatmap\n', 
-                label = 'Download as PNG', 
-                data = img_path2buffer(tf_target_img), 
-                fname = tf_target_img
-        )
-        
-        pbar.progress(55)
-        
-        
-        download_button(
-                desc = f'{selected_tf} target genes from hTFtarget\n', 
-                label = 'Download as CSV', 
-                data = tf_target_df.to_csv(), 
-                fname = f'{selected_tf}_htftargets.csv'
-        )
-        
-        pbar.progress(65)
-                
         download_button(
                 desc = 'Literature references\n', 
                 label = 'Download as CSV', 
@@ -197,36 +176,12 @@ def tf_page(datacore):
                 fname = f'{selected_tf}_litcovid_references.csv'
         )
         
-        pbar.progress(75)
-        
-        download_button(
-                desc = f'{selected_tf} tf-protein correlation heatmap\n', 
-                label = 'Download as PNG', 
-                data = img_path2buffer(img_path), 
-                fname = f'{selected_tf}_TF-protein_corr.png'
-        )
-        
-        
-        pbar.progress(85)
-        
-        download_button(
-                desc = f'{selected_tf} tf-protein correlation csv\n', 
-                label = 'Download as CSV', 
-                data = pd.read_csv(csv_path).to_csv(), 
-                fname = f'{selected_tf}_TF-protein_corr.csv'
-        )
-        
         if html_ppi:
             download_button(
                     desc = f'{selected_tf} StringDB network\n', 
-                    label = 'Download as PNG', 
+                    label = 'Download as HTML', 
                     data = html_ppi, 
                     fname = f'{selected_tf}_ppi.html'
             )
-            
         
-
-        pbar.progress(100)
         info.success('Downloads ready!')
-        
-    
