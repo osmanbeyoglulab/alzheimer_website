@@ -1,12 +1,6 @@
-from navigation.contact import contact_page
-from navigation.datasets import dataset_page
 from navigation.home import home_page
-from navigation.download import download_page
-from navigation.stats import stats_page
 from navigation.tf import tf_page
-from navigation.spatial import spatial_page
 from utils.components import footer_style, footer
-from utils.dataloaders import make_datacore
 from PIL import Image
 
 import streamlit as st
@@ -72,9 +66,6 @@ STATS = "Usage"
 DOWNLOAD = "Download"
 
 
-datacore =  make_datacore()()
-ds = datacore.metadata
-
 st.markdown(footer_style, unsafe_allow_html=True) ## Footer
 
 tabs = [
@@ -109,26 +100,12 @@ chosen_tab = hc.option_bar(
     horizontal_orientation=True)
 
 
+# Only Home and Transcription factors have content for now; other tabs are left blank.
 if chosen_tab == HOME:
     home_page()
     
-elif chosen_tab == CONTACT:
-    contact_page()
-    
-elif chosen_tab == DATASET:
-    dataset_page(ds, datacore)
-    
 elif chosen_tab == TF:
-    tf_page(datacore)
-    
-elif chosen_tab == SPATIAL:
-    spatial_page(datacore)
-    
-elif chosen_tab == STATS:
-    stats_page()
-    
-elif chosen_tab == DOWNLOAD:
-    download_page()
+    tf_page()
 
 
 for i in range(6):
