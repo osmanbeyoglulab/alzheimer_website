@@ -12,4 +12,6 @@ pymed
 plotly
 hydralit_components
 numpy==1.26.2
+pyarrow==14.0.2
+pandas==2.3.3
 matplotlib
